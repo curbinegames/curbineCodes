@@ -69,6 +69,12 @@ public:
 class dxcur_divpic_c {
 	bool usable = false;
 	std::vector<DxPic_t> pic;
+	tstring path = _T("");
+
+private:
+	void LoadBase(const tstring &path, int AllNum, int XNum, int YNum); /* XSize‚ÆYSize‚ðŽ©“®ŒvŽZ‚·‚é */
+	void LoadBase(const tstring &path, int AllNum, int XNum, int YNum, int XSize, int YSize);
+	void DeleteBase(void);
 
 public:
 	dxcur_divpic_c(void);
@@ -142,8 +148,8 @@ public:
 
 	void drawpic(double x, double y, DxPic_t pic) const;
 	void drawpicTurn(double x, double y, DxPic_t pic) const;
-	void drawpicDeformationRad(double x, double y, double size, double rot, DxPic_t pic) const;
-	void drawpicDeformationDeg(double x, double y, double size, double rot, DxPic_t pic) const;
+	void drawpicDeformationRad(double x, double y, double size, double rot, DxPic_t pic, bool turn = false) const;
+	void drawpicDeformationDeg(double x, double y, double size, double rot, DxPic_t pic, bool turn = false) const;
 
 	void setX(int x);
 	void setY(int y);

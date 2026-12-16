@@ -29,7 +29,7 @@ static std::vector<unsigned char> ReadAllBytes(const tstring &filename) {
     return std::vector<unsigned char>(std::istreambuf_iterator<char>(file), {});
 }
 
-#if 1 /* dxcur_pic_c */
+#pragma region dxcur_pic_c
 
 void dxcur_pic_c::LoadBase(const TCHAR *path) {
 	if (IsCulkFile(path)) {
@@ -130,20 +130,16 @@ bool dxcur_pic_c::IsValid(void) const {
 	return (this->handle() != DXLIB_PIC_NULL);
 }
 
-#endif /* dxcur_pic_c */
+#pragma endregion dxcur_pic_c
+/* dxcur_pic_c */
 
-#if 1 /* dxcur_divpic_c */
+#pragma region dxcur_divpic_c
 
-#if 1 /* コンスト系 */
-
-dxcur_divpic_c::dxcur_divpic_c(void) {}
-
-dxcur_divpic_c::dxcur_divpic_c(const tstring &path, int AllNum, int XNum, int YNum)
-	: pic(AllNum)
-{
+void dxcur_divpic_c::LoadBase(const tstring &path, int AllNum, int XNum, int YNum) {
 	if (XNum <= 0) { return; }
 	if (YNum <= 0) { return; }
 	if (XNum * YNum < AllNum) { return; }
+	if (this->usable) { this->DeleteBase(); }
 
 	int XSize = 0;
 	int YSize = 0;
@@ -155,6 +151,8 @@ dxcur_divpic_c::dxcur_divpic_c(const tstring &path, int AllNum, int XNum, int YN
 	XSize /= XNum;
 	YSize /= YNum;
 
+	this->pic.resize(AllNum);
+
 	{
 		DxPic_t *mem = (DxPic_t *)malloc(sizeof(DxPic_t) * AllNum);
 		if (mem == NULL) { return; }
@@ -163,17 +161,42 @@ dxcur_divpic_c::dxcur_divpic_c(const tstring &path, int AllNum, int XNum, int YN
 		free(mem);
 		this->usable = true;
 	}
+
+	this->path = path;
 }
 
-dxcur_divpic_c::dxcur_divpic_c(const tstring &path, int AllNum, int XNum, int YNum, int XSize, int YSize)
-	: pic(AllNum)
-{
+void dxcur_divpic_c::LoadBase(const tstring &path, int AllNum, int XNum, int YNum, int XSize, int YSize) {
+	if (XNum <= 0) { return; }
+	if (YNum <= 0) { return; }
+	if (XNum * YNum < AllNum) { return; }
+	if (this->usable) { this->DeleteBase(); }
 	DxPic_t *mem = (DxPic_t *)malloc(sizeof(DxPic_t) * AllNum);
 	if (mem == NULL) { return; }
 	LoadDivGraph(path.c_str(), AllNum, XNum, YNum, XSize, YSize, mem);
+	this->pic.resize(AllNum);
 	for (size_t i = 0; i < AllNum; i++) { this->pic[i] = mem[i]; }
 	free(mem);
 	this->usable = true;
+	this->path = path;
+}
+
+void dxcur_divpic_c::DeleteBase(void) {
+	for (size_t i = 0; i < this->pic.size(); i++) {
+		DeleteGraph(this->pic[i]);
+		this->pic[i] = DXLIB_PIC_NULL;
+	}
+	this->usable = false;
+	this->path.clear();
+}
+
+dxcur_divpic_c::dxcur_divpic_c(void) {}
+
+dxcur_divpic_c::dxcur_divpic_c(const tstring &path, int AllNum, int XNum, int YNum) {
+	this->LoadBase(path, AllNum, XNum, YNum);
+}
+
+dxcur_divpic_c::dxcur_divpic_c(const tstring &path, int AllNum, int XNum, int YNum, int XSize, int YSize) {
+	this->LoadBase(path, AllNum, XNum, YNum, XSize, YSize);
 }
 
 dxcur_divpic_c::dxcur_divpic_c(dxcur_divpic_c &&obj) noexcept {
@@ -183,7 +206,7 @@ dxcur_divpic_c::dxcur_divpic_c(dxcur_divpic_c &&obj) noexcept {
 
 dxcur_divpic_c& dxcur_divpic_c::operator=(dxcur_divpic_c &&obj) noexcept {
 	if (this != &obj) {
-		this->clear();
+		this->DeleteBase();
 		this->pic = (std::move(obj.pic));
 		this->usable = obj.usable;
 		obj.usable = false;
@@ -192,12 +215,8 @@ dxcur_divpic_c& dxcur_divpic_c::operator=(dxcur_divpic_c &&obj) noexcept {
 }
 
 dxcur_divpic_c::~dxcur_divpic_c() {
-	for (size_t i = 0; i < this->pic.size(); i++) {
-		DeleteGraph(this->pic[i]);
-	}
+	this->DeleteBase();
 }
-
-#endif /* コンスト系 */
 
 DxPic_t dxcur_divpic_c::handle(size_t n) const {
 	if (!this->usable) { return DXLIB_PIC_NULL; }
@@ -208,49 +227,24 @@ DxPic_t dxcur_divpic_c::handle(size_t n) const {
 
 /* reload1: サイズ計算だけやって後はreload2に任せる */
 void dxcur_divpic_c::reload(const tstring &path, int AllNum, int XNum, int YNum) {
-	if (XNum <= 0) { return; }
-	if (YNum <= 0) { return; }
-	if (XNum * YNum < AllNum) { return; }
-
-	int XSize = 0;
-	int YSize = 0;
-	DxPic_t buf = LoadGraph(path.c_str());
-	if (buf == DXLIB_PIC_NULL) { return; }
-
-	GetGraphSize(buf, &XSize, &YSize);
-	DeleteGraph(buf);
-	XSize /= XNum;
-	YSize /= YNum;
-	this->reload(path, AllNum, XNum, YNum, XSize, YSize);
+	this->LoadBase(path, AllNum, XNum, YNum);
 }
 
 /* reload2 */
 void dxcur_divpic_c::reload(const tstring &path, int AllNum, int XNum, int YNum, int XSize, int YSize) {
-	this->clear();
-	this->pic.resize(AllNum);
-
-	DxPic_t *mem = (DxPic_t *)malloc(sizeof(DxPic_t) * AllNum);
-	if (mem == NULL) { return; }
-	LoadDivGraph(path.c_str(), AllNum, XNum, YNum, XSize, YSize, mem);
-	for (size_t i = 0; i < AllNum; i++) { this->pic[i] = mem[i]; }
-	free(mem);
-	this->usable = true;
+	this->LoadBase(path, AllNum, XNum, YNum, XSize, YSize);
 }
 
 void dxcur_divpic_c::clear(void) {
-	for (size_t i = 0; i < this->pic.size(); i++) {
-		DeleteGraph(this->pic[i]);
-		this->pic[i] = DXLIB_PIC_NULL;
-	}
-	this->usable = false;
+	this->DeleteBase();
 }
 
 bool dxcur_divpic_c::IsValid(void) const {
-	if (this->pic.empty()) { return false; }
-	return (this->handle(0) != DXLIB_PIC_NULL);
+	return (!this->pic.empty() && (this->handle(0) != DXLIB_PIC_NULL) && this->usable);
 }
 
-#endif /* dxcur_divpic_c */
+#pragma endregion dxcur_divpic_c
+/* dxcur_divpic_c */
 
 #if 1 /* dxcur_snd_c */
 
@@ -403,7 +397,7 @@ void dxcur_camera_c::drawpicTurn(double x, double y, DxPic_t pic) const {
 }
 
 void dxcur_camera_c::drawpicDeformationRad(
-	double x, double y, double size, double rot, DxPic_t pic
+	double x, double y, double size, double rot, DxPic_t pic, bool turn
 ) const {
 	double DrawX = x;
 	double DrawY = y;
@@ -412,14 +406,14 @@ void dxcur_camera_c::drawpicDeformationRad(
 	this->WorldToScreen(DrawX, DrawY);
 	GetGraphSize(pic, &psizeX, &psizeY);
 	DrawRotaGraph2(
-		DrawX, DrawY, psizeX / 2, psizeY / 2, size * this->zoom, rot - (this->rot), pic, TRUE
+		DrawX, DrawY, psizeX / 2, psizeY / 2, size * this->zoom, rot - (this->rot), pic, TRUE, turn
 	);
 }
 
 void dxcur_camera_c::drawpicDeformationDeg(
-	double x, double y, double size, double rot, DxPic_t pic
+	double x, double y, double size, double rot, DxPic_t pic, bool turn
 ) const {
-	this->drawpicDeformationRad(x, y, size, rot * PI / 180, pic);
+	this->drawpicDeformationRad(x, y, size, rot * PI / 180, pic, turn);
 }
 
 void dxcur_camera_c::setX(int x) {
@@ -825,6 +819,7 @@ void dxcur_alphabet_pic_c::SetPicSize(int val, int index) {
 }
 
 #pragma endregion dxcur_alphabet_pic_c
+/* dxcur_alphabet_pic_c */
 
 #if 1 /* dxcur_window_pic_c */
 
