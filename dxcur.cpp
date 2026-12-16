@@ -201,6 +201,7 @@ dxcur_divpic_c::dxcur_divpic_c(const tstring &path, int AllNum, int XNum, int YN
 
 dxcur_divpic_c::dxcur_divpic_c(dxcur_divpic_c &&obj) noexcept {
 	this->pic = (std::move(obj.pic));
+	this->usable = obj.usable;
 	obj.usable = false;
 }
 
